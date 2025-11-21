@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Fountain Physics Simulation</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 15px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .control-group label {
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            border-radius: 5px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .value-display {
+            min-width: 60px;
+            padding: 5px 10px;
+            background: #667eea;
+            color: white;
+            border-radius: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .canvas-container {
+            border: 3px solid #667eea;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            background: linear-gradient(to bottom, #87CEEB 0%, #98FB98 100%);
+        }
+
+        #canvas {
+            display: block;
+            background: transparent;
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.3em;
+            font-weight: bold;
+            min-height: 25px;
+            transition: all 0.3s ease;
+        }
+
+        .hit {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .miss {
+            background: linear-gradient(135deg, #f44336, #da190b);
+            color: white;
+            box-shadow: 0 5px 15px rgba(244, 67, 54, 0.3);
+        }
+
+        .instructions {
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+            border-left: 5px solid #2196F3;
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 10px;
+            font-size: 1.1em;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌊 Interactive Fountain Physics 🎯</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="angle">Launch Angle</label>
+                <div class="slider-container">
+                    <input type="range" id="angle" min="10" max="80" value="45">
+                    <div class="value-display" id="angleValue">45°</div>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <label for="speed">Launch Speed</label>
+                <div class="slider-container">
+                    <input type="range" id="speed" min="5" max="25" value="15">
+                    <div class="value-display" id="speedValue">15 m/s</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="canvas" width="800" height="500"></canvas>
+        </div>
+
+        <div id="status" class="status">🎯 Adjust the angle and speed to hit the target pot!</div>
+
+        <div class="instructions">
+            <strong>🎮 How to Play:</strong>
+            <br>• Use the sliders to control the fountain's launch angle and speed
+            <br>• Watch the water follow realistic projectile motion physics
+            <br>• Try to land the water stream in the target pot (red circle)
+            <br>• The axes show distance and height in meters for real physics learning!
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const angleSlider = document.getElementById('angle');
+        const speedSlider = document.getElementById('speed');
+        const angleValue = document.getElementById('angleValue');
+        const speedValue = document.getElementById('speedValue');
+        const status = document.getElementById('status');
+
+        // Physics constants
+        const GRAVITY = 9.81; // m/s²
+        const PIXELS_PER_METER = 20;
+        
+        // Fountain position (in meters)
+        const FOUNTAIN_X = 2;
+        const FOUNTAIN_Y = 0;
+        
+        // Target pot position and size (in meters)
+        const POT_X = 25;
+        const POT_Y = 0;
+        const POT_RADIUS = 2;
+
+        // Animation variables
+        let animationId;
+        let waterDrops = [];
+        let trajectory = [];
+
+        class WaterDrop {
+            constructor(x, y, vx, vy, delay = 0) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.delay = delay;
+                this.age = 0;
+                this.maxAge = 100;
+            }
+
+            update(dt) {
+                if (this.delay > 0) {
+                    this.delay -= dt;
+                    return;
+                }
+
+                this.age++;
+                this.x += this.vx * dt;
+                this.y += this.vy * dt;
+                this.vy -= GRAVITY * dt; // Gravity affects vertical velocity
+            }
+
+            draw() {
+                if (this.delay > 0) return;
+                
+                const alpha = Math.max(0, 1 - this.age / this.maxAge);
+                const size = 3 + Math.random() * 2;
+                
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = `rgb(${64 + Math.random() * 64}, ${128 + Math.random() * 64}, 255)`;
+                ctx.beginPath();
+                ctx.arc(
+                    this.x * PIXELS_PER_METER, 
+                    canvas.height - this.y * PIXELS_PER_METER, 
+                    size, 0, Math.PI * 2
+                );
+                ctx.fill();
+                ctx.restore();
+            }
+
+            isExpired() {
+                return this.age > this.maxAge || this.y < -5;
+            }
+        }
+
+        function toRadians(degrees) {
+            return degrees * Math.PI / 180;
+        }
+
+        function calculateTrajectory(angle, speed) {
+            const angleRad = toRadians(angle);
+            const vx = speed * Math.cos(angleRad);
+            const vy = speed * Math.sin(angleRad);
+            
+            const points = [];
+            const dt = 0.1;
+            let x = FOUNTAIN_X;
+            let y = FOUNTAIN_Y;
+            let currentVy = vy;
+            
+            // Calculate trajectory points until water hits ground
+            for (let t = 0; t < 10; t += dt) {
+                if (y < 0) break;
+                points.push({x, y});
+                x += vx * dt;
+                y += currentVy * dt;
+                currentVy -= GRAVITY * dt;
+            }
+            
+            return points;
+        }
+
+        function checkHit(trajectory) {
+            const lastPoint = trajectory[trajectory.length - 1];
+            if (!lastPoint) return false;
+            
+            const distance = Math.sqrt(
+                Math.pow(lastPoint.x - POT_X, 2) + 
+                Math.pow(lastPoint.y - POT_Y, 2)
+            );
+            
+            return distance <= POT_RADIUS;
+        }
+
+        function spawnWaterDrops(angle, speed) {
+            const angleRad = toRadians(angle);
+            const baseVx = speed * Math.cos(angleRad);
+            const baseVy = speed * Math.sin(angleRad);
+            
+            // Create a stream of water drops with slight variations
+            for (let i = 0; i < 15; i++) {
+                const variation = 0.8 + Math.random() * 0.4; // 0.8 to 1.2 speed variation
+                const angleVariation = (Math.random() - 0.5) * 10; // ±5 degree variation
+                const variedAngle = toRadians(angle + angleVariation);
+                
+                const vx = speed * variation * Math.cos(variedAngle);
+                const vy = speed * variation * Math.sin(variedAngle);
+                
+                waterDrops.push(new WaterDrop(
+                    FOUNTAIN_X, 
+                    FOUNTAIN_Y, 
+                    vx, 
+                    vy, 
+                    i * 0.05 // Slight delay between drops
+                ));
+            }
+        }
+
+        function drawAxes() {
+            ctx.strokeStyle = '#34495e';
+            ctx.lineWidth = 2;
+            ctx.font = '12px Arial';
+            ctx.fillStyle = '#34495e';
+
+            // X-axis (ground line)
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.stroke();
+
+            // Y-axis
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, canvas.height);
+            ctx.stroke();
+
+            // X-axis labels (distance in meters)
+            for (let i = 0; i <= canvas.width / PIXELS_PER_METER; i += 5) {
+                const x = i * PIXELS_PER_METER;
+                ctx.beginPath();
+                ctx.moveTo(x, canvas.height - 5);
+                ctx.lineTo(x, canvas.height + 5);
+                ctx.stroke();
+                ctx.fillText(`${i}m`, x - 10, canvas.height - 10);
+            }
+
+            // Y-axis labels (height in meters)
+            for (let i = 5; i <= canvas.height / PIXELS_PER_METER; i += 5) {
+                const y = canvas.height - i * PIXELS_PER_METER;
+                ctx.beginPath();
+                ctx.moveTo(-5, y);
+                ctx.lineTo(5, y);
+                ctx.stroke();
+                ctx.fillText(`${i}m`, 10, y + 5);
+            }
+        }
+
+        function drawFountain() {
+            // Fountain base
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(
+                (FOUNTAIN_X - 0.5) * PIXELS_PER_METER, 
+                canvas.height - FOUNTAIN_Y * PIXELS_PER_METER, 
+                PIXELS_PER_METER, 
+                20
+            );
+
+            // Fountain nozzle
+            ctx.fillStyle = '#CD853F';
+            ctx.fillRect(
+                (FOUNTAIN_X - 0.2) * PIXELS_PER_METER, 
+                canvas.height - FOUNTAIN_Y * PIXELS_PER_METER - 15, 
+                0.4 * PIXELS_PER_METER, 
+                15
+            );
+        }
+
+        function drawPot() {
+            // Pot shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.beginPath();
+            ctx.ellipse(
+                POT_X * PIXELS_PER_METER,
+                canvas.height - (POT_Y - 0.1) * PIXELS_PER_METER,
+                POT_RADIUS * PIXELS_PER_METER * 1.2,
+                POT_RADIUS * PIXELS_PER_METER * 0.3,
+                0, 0, Math.PI * 2
+            );
+            ctx.fill();
+
+            // Pot
+            ctx.fillStyle = '#DC143C';
+            ctx.beginPath();
+            ctx.arc(
+                POT_X * PIXELS_PER_METER, 
+                canvas.height - POT_Y * PIXELS_PER_METER, 
+                POT_RADIUS * PIXELS_PER_METER, 
+                0, Math.PI * 2
+            );
+            ctx.fill();
+
+            // Pot rim
+            ctx.strokeStyle = '#B91C3C';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function drawTrajectory() {
+            if (trajectory.length < 2) return;
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            
+            ctx.beginPath();
+            ctx.moveTo(
+                trajectory[0].x * PIXELS_PER_METER, 
+                canvas.height - trajectory[0].y * PIXELS_PER_METER
+            );
+            
+            for (let i = 1; i < trajectory.length; i++) {
+                ctx.lineTo(
+                    trajectory[i].x * PIXELS_PER_METER, 
+                    canvas.height - trajectory[i].y * PIXELS_PER_METER
+                );
+            }
+            
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function animate() {
+            // Clear canvas with gradient background
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#98FB98');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            drawAxes();
+            drawFountain();
+            drawPot();
+            drawTrajectory();
+
+            // Update and draw water drops
+            waterDrops = waterDrops.filter(drop => {
+                drop.update(0.016); // ~60fps
+                drop.draw();
+                return !drop.isExpired();
+            });
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function updateSimulation() {
+            const angle = parseInt(angleSlider.value);
+            const speed = parseInt(speedSlider.value);
+            
+            angleValue.textContent = angle + '°';
+            speedValue.textContent = speed + ' m/s';
+            
+            trajectory = calculateTrajectory(angle, speed);
+            const isHit = checkHit(trajectory);
+            
+            // Clear existing water drops
+            waterDrops = [];
+            
+            // Spawn new water drops
+            spawnWaterDrops(angle, speed);
+            
+            // Update status
+            if (isHit) {
+                status.textContent = '🎉 Perfect shot! Water landed in the pot!';
+                status.className = 'status hit';
+            } else {
+                const lastPoint = trajectory[trajectory.length - 1];
+                const distance = lastPoint ? Math.abs(lastPoint.x - POT_X).toFixed(1) : 0;
+                status.textContent = `💧 Missed! Water landed ${distance}m from the pot.`;
+                status.className = 'status miss';
+            }
+        }
+
+        // Event listeners
+        angleSlider.addEventListener('input', updateSimulation);
+        speedSlider.addEventListener('input', updateSimulation);
+
+        // Initialize
+        updateSimulation();
+        animate();
+    </script>
+</body>
+</html>
